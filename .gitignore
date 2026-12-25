@@ -3,3 +3,5 @@ assets/
 out/
 data/
 __pycache__/
+.modal*
+.venv/

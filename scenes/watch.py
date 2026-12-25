@@ -15,7 +15,7 @@ def bring(name, loc, rot=(0, 0, 0), scale=1, lay=False, pick=None):
     for o in O:
         if not o.parent or o.parent not in O: o.parent = e
     e.rotation_euler = Euler([math.radians(q) for q in rot]); e.scale = (scale,) * 3; bpy.context.view_layer.update()
-    P = [o.matrix_world @ Vector(c) for o in O if o.type == "MESH" for c in o.bound_box]
+    P = [o.matrix_world @ Vector(c) for o in O if o.type == "MESH" for c in (v.co for v in o.data.vertices)]
     lo = Vector([min(p[i] for p in P) for i in range(3)]); hi = Vector([max(p[i] for p in P) for i in range(3)])
     e.location = Vector(loc) - Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)); print("ASSET", name, [round(q, 3) for q in hi - lo], [o.name for o in O][:9]); return e, O
 def book(i, loc, turn, scale=1):
@@ -24,7 +24,7 @@ def book(i, loc, turn, scale=1):
     with bpy.data.libraries.load(str(R / "assets/book_encyclopedia_set_01/book_encyclopedia_set_01.blend")) as (a, b): b.objects = [n if n in a.objects else [q for q in a.objects if "book" in q][i % 20]]
     o = b.objects[0]; C.objects.link(o); o.parent = None; o.matrix_world.identity(); o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0); o.scale = (scale,) * 3; bpy.context.view_layer.update()
     d = list(o.dimensions); k = d.index(min(d)); q = Euler((0, math.pi / 2, 0) if k == 0 else (math.pi / 2, 0, 0) if k == 1 else (0, 0, 0)).to_matrix(); q = Euler((0, 0, math.radians(turn))).to_matrix() @ q; o.rotation_euler = q.to_euler(); bpy.context.view_layer.update()
-    P = [o.matrix_world @ Vector(c) for c in o.bound_box]; m = [(min(p[j] for p in P), max(p[j] for p in P)) for j in range(3)]
+    P = [o.matrix_world @ v.co for v in o.data.vertices]; m = [(min(p[j] for p in P), max(p[j] for p in P)) for j in range(3)]
     o.location = Vector(loc) - Vector((sum(m[0]) / 2, sum(m[1]) / 2, m[2][0])); print("ASSET book", i, [round(v, 3) for v in d]); return loc[2] + m[2][1] - m[2][0]
 def mat(name, color, rough=.6, metal=0, emit=0):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
@@ -60,11 +60,11 @@ def light(kind, loc, power, color, size=.1, aim=None):
     o = bpy.data.objects.new(kind, d); C.objects.link(o); o.location = loc
     if aim: o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     return o
-flame = light("POINT", (-.11, .16, .13), 9, (1, .50, .17), .012)
+flame = light("POINT", (-.11, .16, .13), 7, (1, .62, .32), .012)
 random.seed(4)
-for f in range(1, N + 1, 3): flame.data.energy = 9 * (1 + .10 * math.sin(f * .31) + .07 * random.uniform(-1, 1)); flame.data.keyframe_insert("energy", frame=f)
+for f in range(1, N + 1, 3): flame.data.energy = 7 * (1 + .10 * math.sin(f * .31) + .07 * random.uniform(-1, 1)); flame.data.keyframe_insert("energy", frame=f)
 light("AREA", (.7, .65, .8), 60, (.42, .60, 1), .5, (0, 0, .03))
-light("AREA", (-.5, -.55, .5), 14, (1, .72, .45), .5, (0, 0, .03))
+light("AREA", (-.5, -.55, .5), 12, (1, .84, .66), .5, (0, 0, .03))
 fm = mat("fire", (1, .42, .10), .5, 0, 45); bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=.007, location=(-.13, .30, .125)); bpy.context.object.scale = (1, 1, 2.6); bpy.context.object.data.materials.append(fm)
 # ---- غبار يسبح في الضوء
 dm = mat("dust", (1, .72, .42), .9, 0, 1.2); bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=4, radius=.0005); D0 = bpy.context.object; D0.data.materials.append(dm); D0.location.z = -5
@@ -81,8 +81,16 @@ cd.dof.use_dof = True; fo = bpy.data.objects.new("focus", None); C.objects.link(
 S.frame_start, S.frame_end, S.render.fps = 1, N, FPS; r = S.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y = 1080, 1920; y = S.cycles
 y.device = "CPU"; y.use_adaptive_sampling = True; y.adaptive_threshold = .05; y.use_denoising = True; y.denoiser = "OPENIMAGEDENOISE"; y.max_bounces = 5; y.diffuse_bounces = 2; y.glossy_bounces = 3; y.transparent_max_bounces = 12; y.sample_clamp_indirect = 4; y.caustics_reflective = y.caustics_refractive = False
 r.use_persistent_data = True; S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"; r.image_settings.file_format = "JPEG"; r.image_settings.quality = 93
-S.view_settings.exposure = .6
+S.view_settings.exposure = .25
 if "eevee" in A: A.remove("eevee"); r.engine = "BLENDER_EEVEE_NEXT"; S.eevee.taa_render_samples = 24; S.eevee.use_raytracing = True; S.eevee.use_shadows = True
+if "gpu" in A:
+    A.remove("gpu"); pr = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA"):
+        try: pr.compute_device_type = kind; pr.get_devices()
+        except Exception: continue
+        if any(d.type == kind for d in pr.devices): break
+    for d in pr.devices: d.use = d.type != "CPU"
+    y.device = "GPU"; print("TIME device", pr.compute_device_type, [d.name for d in pr.devices if d.use])
 if A[0] == "still":
     fr = [int(q) for q in A[1].split(",")]; r.resolution_percentage = int(A[3]) if len(A) > 3 else 50; y.samples = int(A[4]) if len(A) > 4 else 48
     for f in fr: S.frame_set(f); r.filepath = str(R / A[2].replace("%", str(f))); t = time.time(); bpy.ops.render.render(write_still=True); print("TIME", f, round(time.time() - t, 1), "s")
