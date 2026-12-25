@@ -4,7 +4,7 @@ modal run farm.py --frames 1-192 --pct 100 --samples 64    اللقطة كامل
 import math, os, pathlib, subprocess, time
 import modal
 R = pathlib.Path(__file__).resolve().parent; GPU = os.environ.get("ALF_GPU") or None  # بلا بطاقة دفع: معالجات فقط. ALF_GPU=T4 لكرت الشاشة
-CPU, MEM = (4, 12) if GPU else (8, 6); RATE, MAX = (0.59 if GPU else 0) + 0.0473 * CPU + 0.008 * MEM, 8 if GPU else 20  # دولار للساعة تقريباً
+CPU, MEM = (4, 12) if GPU else (8, 6); RATE, MAX = (0.59 if GPU else 0) + 0.0473 * CPU + 0.008 * MEM, 4 if GPU else 6  # دولار للساعة تقريباً
 app = modal.App("alf3d")
 image = (modal.Image.debian_slim().apt_install("curl", "xz-utils", "libxi6", "libxxf86vm1", "libxfixes3", "libxrender1", "libgl1", "libegl1", "libxkbcommon0", "libsm6", "libice6")
     .add_local_file(R / "setup.sh", "/w/setup.sh", copy=True).add_local_file(R / "tools/assets.py", "/w/tools/assets.py", copy=True).run_commands("bash /w/setup.sh")
