@@ -14,12 +14,19 @@ def draw(scene, frames, pct, samples, gpu):
     t = time.time(); p = subprocess.run(["/w/tools/bin/blender/blender", "-b", "-t", str(CPU * 2), "-P", f"/w/scenes/{scene}.py", "--", "still", ",".join(map(str, frames)), "out/f_%.jpg", str(pct), str(samples)] + (["gpu"] if gpu else []), capture_output=True, text=True)
     log = [l for l in (p.stdout + p.stderr).splitlines() if any(k in l for k in ("TIME", "Error", "error"))]
     return {f: q.read_bytes() for f in frames if (q := pathlib.Path(f"/w/out/f_{f}.jpg")).exists()}, log, time.time() - t
+def size(p):
+    d = p.read_bytes(); i = 2
+    while i < len(d):
+        if d[i + 1] in (0xC0, 0xC1, 0xC2): return int.from_bytes(d[i + 7:i + 9], "big")
+        i += 2 + int.from_bytes(d[i + 2:i + 4], "big")
 @app.local_entrypoint()
-def main(scene="watch", frames="180", pct=100, samples=64, cap=2.0):
-    a, _, b = frames.partition("-"); F = [int(q) for q in frames.split(",")] if "," in frames else list(range(int(a), int(b or a) + 1)); n = min(MAX, math.ceil(len(F) / 4)); C = [F[i::n] for i in range(n)]
-    O = R / "out" / scene; O.mkdir(parents=True, exist_ok=True); t = time.time(); sec = 0
-    for got, log, s in draw.starmap([(scene, c, pct, samples, bool(GPU)) for c in C]):
-        sec += s; [(O / f"{f:04d}.jpg").write_bytes(d) for f, d in got.items()]; print("\n".join(log[:4]), f"\n{len(got)} frames")
+def main(scene: str = "watch", frames: str = "180", pct: int = 100, samples: int = 64, cap: float = 2.0, fresh: bool = False):
+    a, _, b = frames.partition("-"); A = [int(q) for q in frames.split(",")] if "," in frames else list(range(int(a), int(b or a) + 1))
+    O = R / "out" / scene; O.mkdir(parents=True, exist_ok=True); at = lambda f: O / f"{f:04d}.jpg"
+    F = [f for f in A if fresh or not at(f).exists() or size(at(f)) != 1080 * pct // 100]  # ما رُسم لا يُعاد
+    n = max(1, math.ceil(len(F) / 4)); C = [F[i::n] for i in range(n)] if F else []; t = time.time(); sec = k = 0; print(len(F), "frames to draw", flush=True)
+    for got, log, s in draw.starmap([(scene, c, pct, samples, bool(GPU)) for c in C], order_outputs=False):
+        sec += s; k += len(got); [at(f).write_bytes(d) for f, d in got.items()]; print(k, "/", len(F), *([] if got else log[:5]), flush=True)
         if sec / 3600 * RATE > cap: print("CAP reached"); break
-    print(f"DONE {time.time() - t:.0f}s wall, {sec:.0f}s GPU, about ${sec / 3600 * RATE:.3f}")
-    if b: subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-start_number", str(F[0]), "-i", str(O / "%04d.jpg"), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(R / "out" / f"{scene}.mp4")])
+    print(f"DONE {time.time() - t:.0f}s wall, {sec:.0f}s machine, about ${sec / 3600 * RATE:.3f}")
+    if b and all(at(f).exists() for f in A): subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-start_number", str(A[0]), "-i", str(O / "%04d.jpg"), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(R / "out" / f"{scene}.mp4")], check=True)
