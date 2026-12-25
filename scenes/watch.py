@@ -23,7 +23,7 @@ def book(i, loc, turn, scale=1):
     n = f"book_encyclopedia_set_01_book{i:02d}"
     with bpy.data.libraries.load(str(R / "assets/book_encyclopedia_set_01/book_encyclopedia_set_01.blend")) as (a, b): b.objects = [n if n in a.objects else [q for q in a.objects if "book" in q][i % 20]]
     o = b.objects[0]; C.objects.link(o); o.parent = None; o.matrix_world.identity(); o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0); o.scale = (scale,) * 3; bpy.context.view_layer.update()
-    d = list(o.dimensions); k = d.index(min(d)); q = Euler((0, math.pi / 2, 0) if k == 0 else (math.pi / 2, 0, 0) if k == 1 else (0, 0, 0)).to_matrix(); q = Euler((0, 0, math.radians(turn))).to_matrix() @ q; o.rotation_euler = q.to_euler(); bpy.context.view_layer.update()
+    d = list(o.dimensions); k = d.index(min(d)); q = Euler((0, math.pi / 2, 0) if k == 0 else (math.pi / 2, 0, 0) if k == 1 else (0, 0, 0)).to_matrix(); q = Euler((0, 0, math.radians(turn))).to_matrix() @ Euler((0, math.pi, 0)).to_matrix() @ q; o.rotation_euler = q.to_euler(); bpy.context.view_layer.update()
     P = [o.matrix_world @ v.co for v in o.data.vertices]; m = [(min(p[j] for p in P), max(p[j] for p in P)) for j in range(3)]
     o.location = Vector(loc) - Vector((sum(m[0]) / 2, sum(m[1]) / 2, m[2][0])); print("ASSET book", i, [round(v, 3) for v in d]); return loc[2] + m[2][1] - m[2][0]
 def mat(name, color, rough=.6, metal=0, emit=0):
@@ -60,12 +60,13 @@ def light(kind, loc, power, color, size=.1, aim=None):
     o = bpy.data.objects.new(kind, d); C.objects.link(o); o.location = loc
     if aim: o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     return o
-flame = light("POINT", (-.11, .16, .13), 7, (1, .62, .32), .012)
+flame = light("POINT", (-.17, .02, .22), 3.2, (1, .62, .32), .012)
 random.seed(4)
-for f in range(1, N + 1, 3): flame.data.energy = 7 * (1 + .10 * math.sin(f * .31) + .07 * random.uniform(-1, 1)); flame.data.keyframe_insert("energy", frame=f)
+for f in range(1, N + 1, 3): flame.data.energy = 3.2 * (1 + .10 * math.sin(f * .31) + .07 * random.uniform(-1, 1)); flame.data.keyframe_insert("energy", frame=f)
 light("AREA", (.7, .65, .8), 60, (.42, .60, 1), .5, (0, 0, .03))
 light("AREA", (-.5, -.55, .5), 12, (1, .84, .66), .5, (0, 0, .03))
-fm = mat("fire", (1, .42, .10), .5, 0, 45); bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=.007, location=(-.13, .30, .125)); bpy.context.object.scale = (1, 1, 2.6); bpy.context.object.data.materials.append(fm)
+light("POINT", (-.13, .30, .205), .9, (1, .55, .22), .008)
+fm = mat("fire", (1, .42, .10), .5, 0, 45); bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=.006, location=(-.13, .30, .182)); bpy.context.object.scale = (1, 1, 2.6); bpy.context.object.data.materials.append(fm)
 # ---- غبار يسبح في الضوء
 dm = mat("dust", (1, .72, .42), .9, 0, 1.2); bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=4, radius=.0005); D0 = bpy.context.object; D0.data.materials.append(dm); D0.location.z = -5
 for i in range(70):
