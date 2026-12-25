@@ -1,0 +1,5 @@
+tools/bin/
+assets/
+out/
+data/
+__pycache__/
