@@ -16,10 +16,10 @@ def draw(scene, frames, pct, samples, gpu):
     return {f: q.read_bytes() for f in frames if (q := pathlib.Path(f"/w/out/f_{f}.jpg")).exists()}, log, time.time() - t
 @app.local_entrypoint()
 def main(scene="watch", frames="180", pct=100, samples=64, cap=2.0):
-    a, _, b = frames.partition("-"); F = list(range(int(a), int(b or a) + 1)); n = min(MAX, math.ceil(len(F) / 4)); C = [F[i::n] for i in range(n)]
+    a, _, b = frames.partition("-"); F = [int(q) for q in frames.split(",")] if "," in frames else list(range(int(a), int(b or a) + 1)); n = min(MAX, math.ceil(len(F) / 4)); C = [F[i::n] for i in range(n)]
     O = R / "out" / scene; O.mkdir(parents=True, exist_ok=True); t = time.time(); sec = 0
     for got, log, s in draw.starmap([(scene, c, pct, samples, bool(GPU)) for c in C]):
         sec += s; [(O / f"{f:04d}.jpg").write_bytes(d) for f, d in got.items()]; print("\n".join(log[:4]), f"\n{len(got)} frames")
         if sec / 3600 * RATE > cap: print("CAP reached"); break
     print(f"DONE {time.time() - t:.0f}s wall, {sec:.0f}s GPU, about ${sec / 3600 * RATE:.3f}")
-    if len(F) > 1: subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-start_number", str(F[0]), "-i", str(O / "%04d.jpg"), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(R / "out" / f"{scene}.mp4")])
+    if b: subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-start_number", str(F[0]), "-i", str(O / "%04d.jpg"), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(R / "out" / f"{scene}.mp4")])

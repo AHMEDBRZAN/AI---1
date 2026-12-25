@@ -45,7 +45,7 @@ bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 1.3, 1), rotation=(math.pi
 watch, W = bring("vintage_pocket_watch", (.0, -.05, .0), (-17, 0, 10))
 lantern, L = bring("wooden_lantern_01", (-.13, .30, 0), (0, 0, 24), .72)
 z = 0
-for i, t in ((3, 8), (9, -5), (14, 13)): z = book(i, (.10, .13, z), t, .8)
+for i, t, x in ((3, 3, .045), (9, -2, .05), (14, 5, .062)): z = book(i, (x, .043 + z * .15, z), t, .8)
 # ---- العقارب: ثانية كل 24 إطاراً، بنقرة قصيرة
 for o in W:
     k = {"second": 6, "minute": .1, "hour": 1 / 120}.get(next((q for q in ("second", "minute", "hour") if q in o.name), ""), 0)
